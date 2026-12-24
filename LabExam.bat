@@ -12,6 +12,7 @@ Add-Type @"
 using System; using System.Runtime.InteropServices;
 public struct RECT { public int Left, Top, Right, Bottom; }
 public static class W {
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
@@ -52,7 +53,13 @@ function Send-Line([string]$text) {
       Start-Sleep -Milliseconds 500
     }
   }
-  Start-Sleep -Milliseconds 600
+  for ($i = 0; $i -lt 180; $i++) {
+    $sb = New-Object System.Text.StringBuilder 512
+    [void][W]::GetWindowText($h, $sb, 512)
+    if (-not $sb.ToString().Contains("$title - ")) { break }
+    Start-Sleep -Milliseconds 500
+  }
+  Start-Sleep -Milliseconds 1500
 }
 
 function Save-Window([IntPtr]$win, [string]$path) {
@@ -67,6 +74,15 @@ function Save-Window([IntPtr]$win, [string]$path) {
 }
 
 $images = @{}
+function Test-HasText([string]$path) {
+  # anything bright below the first two text rows?
+  $b = New-Object System.Drawing.Bitmap $path
+  $found = $false
+  for ($y = 70; $y -lt $b.Height - 10 -and -not $found; $y += 3) {
+    for ($x = 10; $x -lt 500; $x += 2) { if ($b.GetPixel($x, $y).R -gt 100) { $found = $true; break } }
+  }
+  $b.Dispose(); return $found
+}
 function Do-Task([int]$n, [string[]]$commands, [switch]$Long) {
   Write-Host "Task $n ..."
   Send-Line 'cls'
@@ -81,7 +97,7 @@ function Do-Task([int]$n, [string[]]$commands, [switch]$Long) {
     for ($page = 1; $page -le 12; $page++) {
       $p = Join-Path $shots "q${n}_$page.png"; Save-Window $h $p
       $hash = (Get-FileHash $p).Hash
-      if ($hash -eq $last) { break }
+      if ($hash -eq $last -or ($page -gt 1 -and -not (Test-HasText $p))) { break }
       $last = $hash; $list += $p
       [void][W]::PostMessage($h, 0x115, [IntPtr]3, [IntPtr]::Zero); Start-Sleep -Milliseconds 700
     }
@@ -96,7 +112,7 @@ Do-Task 3 'cd OS_Project', 'mkdir Students Teachers Reports', 'dir'
 Do-Task 4 'cd Students', 'cd'
 Do-Task 5 'type nul > student1.txt', 'type nul > student2.txt', 'type nul > student3.txt', 'dir'
 Do-Task 6 'echo Name: Faisal Ali> student1.txt', 'echo Registration Number: 4-48-2024-012>> student1.txt', 'type student1.txt'
-Do-Task 7 'type student1.txt student2.txt student3.txt'
+Do-Task 7 'type student1.txt', 'type student2.txt', 'type student3.txt'
 Do-Task 8 'copy student1.txt ..\Reports\', 'dir ..\Reports'
 Do-Task 9 'ren student2.txt record.txt', 'dir'
 Do-Task 10 'move student3.txt ..\Reports\', 'dir ..\Reports'
@@ -142,7 +158,7 @@ $answers = @(
  'cd', 'mkdir OS_Project', 'cd OS_Project  |  mkdir Students Teachers Reports', 'cd Students',
  'type nul > student1.txt  |  type nul > student2.txt  |  type nul > student3.txt',
  'echo Name: Faisal Ali> student1.txt  |  echo Registration Number: 4-48-2024-012>> student1.txt',
- 'type student1.txt student2.txt student3.txt', 'copy student1.txt ..\Reports\', 'ren student2.txt record.txt',
+ 'type student1.txt  |  type student2.txt  |  type student3.txt', 'copy student1.txt ..\Reports\', 'ren student2.txt record.txt',
  'move student3.txt ..\Reports\', 'findstr /i "Ali" student1.txt', 'dir /s', 'tasklist',
  'tasklist | findstr /i notepad', 'start notepad', 'tasklist /fi "imagename eq notepad.exe"',
  'systeminfo', 'hostname', 'echo %date% %time%', 'ipconfig')
