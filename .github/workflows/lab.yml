@@ -1,0 +1,35 @@
+name: lab-exam
+on:
+  push:
+    paths: [LabExam.bat, .github/workflows/lab.yml]
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run lab tasks and take screenshots
+        shell: powershell
+        run: |
+          tzutil /s "Pakistan Standard Time"
+          New-Item -ItemType Directory -Force results | Out-Null
+          $env:SELF = Join-Path $PWD 'results\LabExam.bat'
+          $code = (Get-Content -Raw LabExam.bat).Replace('Invoke-Item $docx', '')
+          try {
+            iex $code
+          } catch {
+            "$_`n$($_.ScriptStackTrace)" | Set-Content results\error.txt
+            throw
+          } finally {
+            Get-ChildItem "$env:USERPROFILE\LabExam*\_screenshots\*.png" -ErrorAction SilentlyContinue | Copy-Item -Destination results
+          }
+      - name: Save results to the repository
+        if: always()
+        shell: bash
+        run: |
+          git config user.name "lab-exam runner"
+          git config user.email "actions@users.noreply.github.com"
+          git add results || true
+          git commit -m "Lab exam results" && git push || echo "nothing to save"
