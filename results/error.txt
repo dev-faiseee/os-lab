@@ -1,4 +1,0 @@
-Could not open the CMD window.
-at <ScriptBlock>, <No file>: line 38
-at <ScriptBlock>, D:\a\_temp\2d479ffc-394d-4e79-8fe8-e1177ec915f7.ps1: line 7
-at <ScriptBlock>, <No file>: line 1

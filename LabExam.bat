@@ -34,7 +34,7 @@ New-Item -ItemType Directory -Path $run | Out-Null
 $title = 'OSLabExam' + (Get-Random)
 $hostProc = Start-Process conhost.exe -ArgumentList "cmd.exe /k title $title" -WorkingDirectory $run -PassThru
 $h = [IntPtr]::Zero
-for ($i = 0; $i -lt 50 -and $h -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 200; $h = [W]::FindWindow('ConsoleWindowClass', $title) }
+for ($i = 0; $i -lt 50 -and $h -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 200; foreach ($t in @($title, "Administrator:  $title", "Administrator: $title")) { if ($h -eq [IntPtr]::Zero) { $h = [W]::FindWindow('ConsoleWindowClass', $t) } } }
 if ($h -eq [IntPtr]::Zero) { throw 'Could not open the CMD window.' }
 $cmdId = (Get-CimInstance Win32_Process -Filter "ParentProcessId=$($hostProc.Id) AND Name='cmd.exe'").ProcessId
 $screen = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
@@ -106,7 +106,7 @@ Do-Task 13 'tasklist' -Long
 # Notepad must be open before it can be found, so 15 runs before 14
 Do-Task 15 'start notepad'
 Start-Sleep 2
-$np = [W]::FindWindow('Notepad', $null)
+$np = [W]::FindWindow('Notepad', [NullString]::Value)
 if ($np -ne [IntPtr]::Zero) { $p = Join-Path $shots 'q15_notepad.png'; Save-Window $np $p; $images[15] += $p }
 Do-Task 14 'tasklist | findstr /i notepad'
 Do-Task 16 'tasklist /fi "imagename eq notepad.exe"'
